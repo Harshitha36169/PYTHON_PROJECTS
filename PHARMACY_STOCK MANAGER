@@ -1,0 +1,177 @@
+import csv
+import datetime
+import os
+
+FILE_NAME = "pharmacy_stock.csv"
+
+
+def initialize_file():
+    if not os.path.exists(FILE_NAME):
+        with open(FILE_NAME, "w", newline="") as file:
+            writer = csv.writer(file)
+            writer.writerow(["Name", "Batch", "Expiry", "Quantity", "Price"])
+
+
+def add_medicine(name, batch, expiry, quantity, price):
+    with open(FILE_NAME, "a", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow([name, batch, expiry, quantity, price])
+    print(f"✅ {name} added successfully!")
+
+
+def update_stock_on_sale(name, qty_sold):
+    rows = []
+    updated = False
+    with open(FILE_NAME, "r") as file:
+        reader = csv.reader(file)
+        for row in reader:
+            if row[0] == name and row[0] != "Name":
+                stock = int(row[3])
+                if stock >= qty_sold:
+                    row[3] = str(stock - qty_sold)
+                    updated = True
+                else:
+                    print(f"❌ Not enough stock for {name}. Available: {stock}")
+            rows.append(row)
+
+    with open(FILE_NAME, "w", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerows(rows)
+
+    if updated:
+        print(f"🛒 Sale updated: {qty_sold} units of {name} sold.")
+
+# ---------------- DELETE MEDICINE ----------------
+def delete_expired_medicines():
+    today = datetime.datetime.today().date()
+    rows, deleted = [], []
+    with open(FILE_NAME, "r") as file:
+        reader = csv.DictReader(file)
+        for row in reader:
+            expiry_date = datetime.datetime.strptime(row["Expiry"], "%Y-%m-%d").date()
+            if expiry_date < today:
+                deleted.append(row["Name"])
+            else:
+                rows.append(row)
+
+    with open(FILE_NAME, "w", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=["Name","Batch","Expiry","Quantity","Price"])
+        writer.writeheader()
+        writer.writerows(rows)
+
+    if deleted:
+        print(f"🗑️ Deleted expired medicines: {', '.join(deleted)}")
+    else:
+        print("✅ No expired medicines found.")
+
+def expiry_alert():
+    today = datetime.datetime.today().date()
+    with open(FILE_NAME, "r") as file:
+        reader = csv.DictReader(file)
+        for row in reader:
+            expiry_date = datetime.datetime.strptime(row["Expiry"], "%Y-%m-%d").date()
+            if 0 <= (expiry_date - today).days <= 30:
+                print(f"⏰ Expiry Alert: {row['Name']} (Batch {row['Batch']}) - Expiring on {row['Expiry']}")
+
+def low_stock_alert():
+    with open(FILE_NAME, "r") as file:
+        reader = csv.DictReader(file)
+        for row in reader:
+            if int(row["Quantity"]) < 10:
+                print(f"⚠️ Low Stock: {row['Name']} (Batch {row['Batch']}) - Qty: {row['Quantity']}")
+
+
+def stock_report():
+    print("\n📦 STOCK REPORT")
+    with open(FILE_NAME, "r") as file:
+        reader = csv.reader(file)
+        for row in reader:
+            print(row)
+
+def sales_report():
+    print("\n💰 SALES REPORT (Total Value of Stock)")
+    total_value = 0
+    with open(FILE_NAME, "r") as file:
+        reader = csv.DictReader(file)
+        for row in reader:
+            total_value += int(row["Quantity"]) * float(row["Price"])
+    print(f"Total Stock Value: ₹{total_value:.2f}")
+
+
+def bulk_upload(source_file):
+    with open(source_file, "r") as src, open(FILE_NAME, "a", newline="") as tgt:
+        reader = csv.reader(src)
+        writer = csv.writer(tgt)
+        for row in reader:
+            writer.writerow(row)
+    print("📥 Bulk upload completed.")
+
+def bulk_download(export_file):
+    with open(FILE_NAME, "r") as src, open(export_file, "w") as tgt:
+        data = src.readlines()
+        tgt.writelines(data)
+    print("📤 Bulk download completed.")
+
+
+def menu():
+    initialize_file()
+    while True:
+        print("\n===== Pharmacy Stock Manager =====")
+        print("1. Add Medicine")
+        print("2. Update Stock on Sale")
+        print("3. Delete Expired Medicines")
+        print("4. Show Expiry Alerts")
+        print("5. Show Low Stock Alerts")
+        print("6. Stock Report")
+        print("7. Sales Report")
+        print("8. Bulk Upload")
+        print("9. Bulk Download")
+        print("0. Exit")
+        choice = input("Enter your choice: ")
+
+        if choice == "1":
+            n = input("Name: ")
+            b = input("Batch: ")
+            e = input("Expiry (YYYY-MM-DD): ")
+            q = int(input("Quantity: "))
+            p = float(input("Price: "))
+            add_medicine(n, b, e, q, p)
+
+        elif choice == "2":
+            n = input("Name: ")
+            q = int(input("Quantity sold: "))
+            update_stock_on_sale(n, q)
+
+        elif choice == "3":
+            delete_expired_medicines()
+
+        elif choice == "4":
+            expiry_alert()
+
+        elif choice == "5":
+            low_stock_alert()
+
+        elif choice == "6":
+            stock_report()
+
+        elif choice == "7":
+            sales_report()
+
+        elif choice == "8":
+            src = input("Enter source CSV filename: ")
+            bulk_upload(src)
+
+        elif choice == "9":
+            tgt = input("Enter export filename: ")
+            bulk_download(tgt)
+
+        elif choice == "0":
+            print("👋 Exiting Pharmacy Stock Manager...")
+            break
+
+        else:
+            print("❌ Invalid choice. Try again.")
+
+# ---------------- RUN ----------------
+if __name__ == "__main__":
+    menu()
